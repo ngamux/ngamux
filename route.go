@@ -13,7 +13,6 @@ type (
 		Path    string
 		Method  string
 		Handler http.HandlerFunc
-		Params  [][]string
 	}
 
 	Node struct {

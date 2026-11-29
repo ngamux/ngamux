@@ -51,7 +51,7 @@ func (r *Response) Text(data string) {
 func (r *Response) JSON(data any) {
 	b, err := json.Marshal(data)
 	if err != nil {
-		http.Error(r, err.Error(), http.StatusInternalServerError)
+		http.Error(r, "ngamux: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
 

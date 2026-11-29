@@ -15,7 +15,7 @@ import (
 )
 
 var (
-	errUnsupportedFieldType = errors.New("unsupported field type")
+	errUnsupportedFieldType = errors.New("ngamux: unsupported field type")
 )
 
 // Request define single request manager

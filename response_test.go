@@ -60,7 +60,7 @@ func TestResJSON(t *testing.T) {
 		})
 
 		must.Equal(r.status, 0)
-		must.Equal("json: unsupported type: func(interface {}, interface {})", strings.ReplaceAll(result.Body.String(), "\n", ""))
+		must.Equal("ngamux: json: unsupported type: func(interface {}, interface {})", strings.ReplaceAll(result.Body.String(), "\n", ""))
 	}
 }
 
