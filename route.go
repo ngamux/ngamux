@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 )
 
 type (
@@ -44,6 +45,8 @@ func (p *routeParams) reset() {
 		clear(p.extra)
 	}
 }
+
+var routeParamsPool = sync.Pool{New: func() any { return &routeParams{} }}
 
 func (p *routeParams) add(name, value string) {
 	if p.count < len(p.small) {
@@ -194,8 +197,10 @@ func (t *Ngamux) matchOtherMethod(method, path string, params *routeParams) (htt
 }
 
 func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
-	var params routeParams
-	handler, pattern, rootFound := t.matchMethod(r.Method, r.URL.Path, &params)
+	params := routeParamsPool.Get().(*routeParams)
+	params.reset()
+	defer routeParamsPool.Put(params)
+	handler, pattern, rootFound := t.matchMethod(r.Method, r.URL.Path, params)
 	if handler != nil {
 		params.set(r)
 		return handler, pattern
@@ -206,14 +211,14 @@ func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
 
 	params.reset()
 	if r.Method != "ALL" {
-		handler, pattern, _ = t.matchMethod("ALL", r.URL.Path, &params)
+		handler, pattern, _ = t.matchMethod("ALL", r.URL.Path, params)
 		if handler != nil {
 			params.set(r)
 			return handler, pattern
 		}
 	}
 
-	handler, pattern = t.matchOtherMethod(r.Method, r.URL.Path, &params)
+	handler, pattern = t.matchOtherMethod(r.Method, r.URL.Path, params)
 	if handler != nil {
 		params.set(r)
 	}
@@ -221,16 +226,18 @@ func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
 }
 
 func (t Ngamux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	var params routeParams
-	handler, _, _ := t.matchMethod(r.Method, r.URL.Path, &params)
+	params := routeParamsPool.Get().(*routeParams)
+	params.reset()
+	defer routeParamsPool.Put(params)
+	handler, _, _ := t.matchMethod(r.Method, r.URL.Path, params)
 	if handler == nil && r.Method != "ALL" {
 		params.reset()
-		handler, _, _ = t.matchMethod("ALL", r.URL.Path, &params)
+		handler, _, _ = t.matchMethod("ALL", r.URL.Path, params)
 	}
 
 	if handler == nil {
 		if _, ok := t.root.Get("ALL"); !ok {
-			handler, _ = t.matchOtherMethod(r.Method, r.URL.Path, &params)
+			handler, _ = t.matchOtherMethod(r.Method, r.URL.Path, params)
 		}
 	}
 
