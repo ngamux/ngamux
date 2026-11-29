@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -46,6 +47,33 @@ func TestRouteMethodFallback(t *testing.T) {
 			must.Equal(tc.method, req.Method)
 		})
 	}
+}
+
+func FuzzRoutePathMatching(f *testing.F) {
+	mux := New()
+	mux.Get("/a/{id}", func(rw http.ResponseWriter, r *http.Request) { Res(rw).Text("ok") })
+	mux.Get("/", func(rw http.ResponseWriter, r *http.Request) { Res(rw).Text("root") })
+	f.Add("/a/123")
+	f.Add("/")
+	f.Add("/a/../x")
+	f.Fuzz(func(t *testing.T, path string) {
+		if strings.TrimSpace(path) == "" {
+			t.Skip()
+		}
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		if strings.ContainsAny(path, " \t\r\n") {
+			t.Skip()
+		}
+		if _, err := url.ParseRequestURI(path); err != nil {
+			t.Skip()
+		}
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, path, nil)
+		mux.ServeHTTP(rec, req)
+		// no panic expected
+	})
 }
 
 func TestRouteWrongMethod(t *testing.T) {
