@@ -3,19 +3,17 @@ package ngamux
 import (
 	"io"
 	"net/http"
-	"regexp"
 	"strings"
 	"sync"
 )
 
 type (
 	Route struct {
-		RawPath    string
-		Path       string
-		Method     string
-		Handler    http.HandlerFunc
-		Params     [][]string
-		URLMatcher *regexp.Regexp
+		RawPath string
+		Path    string
+		Method  string
+		Handler http.HandlerFunc
+		Params  [][]string
 	}
 
 	Node struct {
@@ -79,20 +77,18 @@ func (t *Ngamux) Handle(key string, handler http.Handler) {
 	if handler == nil {
 		panic("ngamux: Handle called with nil handler")
 	}
-	if strings.HasPrefix(key, "/") {
+	if !strings.Contains(key, " ") {
 		key = "ALL " + key
 	}
 	t.handle(key, handler)
 }
 
 func splitMethodPath(path string) (string, string) {
-	paths := strings.Split(path, " ")
-	method := "ALL"
-	if len(path) > 1 {
-		method = paths[0]
-		path = paths[1]
+	parts := strings.SplitN(path, " ", 2)
+	if len(parts) == 2 {
+		return parts[0], parts[1]
 	}
-	return method, path
+	return "ALL", path
 }
 
 func (t *Ngamux) handle(key string, handler http.Handler) {
@@ -226,26 +222,10 @@ func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
 }
 
 func (t Ngamux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	params := routeParamsPool.Get().(*routeParams)
-	params.reset()
-	defer routeParamsPool.Put(params)
-	handler, _, _ := t.matchMethod(r.Method, r.URL.Path, params)
-	if handler == nil && r.Method != "ALL" {
-		params.reset()
-		handler, _, _ = t.matchMethod("ALL", r.URL.Path, params)
-	}
-
-	if handler == nil {
-		if _, ok := t.root.Get("ALL"); !ok {
-			handler, _ = t.matchOtherMethod(r.Method, r.URL.Path, params)
-		}
-	}
-
+	handler, _ := t.Handler(r)
 	if handler == nil {
 		http.NotFound(w, r)
 		return
 	}
-
-	params.set(r)
 	handler.ServeHTTP(w, r)
 }
