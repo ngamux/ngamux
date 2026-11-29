@@ -296,3 +296,40 @@ func BenchmarkRouterHotPath(b *testing.B) {
 		}
 	})
 }
+
+func TestTrailingSlashDefault(t *testing.T) {
+	must := must.New(t)
+	mux := New(WithLogLevel(LogLevelQuiet))
+	mux.Get("/foo", func(rw http.ResponseWriter, r *http.Request) {
+		Res(rw).Text("ok")
+	})
+
+	// GET /foo/ matches /foo
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/foo/", nil)
+	mux.ServeHTTP(rec, req)
+	must.Equal(http.StatusOK, rec.Code)
+
+	// GET / returns 200
+	mux2 := New(WithLogLevel(LogLevelQuiet))
+	mux2.Get("/", func(rw http.ResponseWriter, r *http.Request) {
+		Res(rw).Text("ok")
+	})
+	rec2 := httptest.NewRecorder()
+	req2 := httptest.NewRequest(http.MethodGet, "/", nil)
+	mux2.ServeHTTP(rec2, req2)
+	must.Equal(http.StatusOK, rec2.Code)
+}
+
+func TestTrailingSlashDisabled(t *testing.T) {
+	must := must.New(t)
+	mux := New(WithTrailingSlash(), WithLogLevel(LogLevelQuiet))
+	mux.Get("/foo", func(rw http.ResponseWriter, r *http.Request) {
+		Res(rw).Text("ok")
+	})
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/foo/", nil)
+	mux.ServeHTTP(rec, req)
+	must.Equal(http.StatusNotFound, rec.Code)
+}

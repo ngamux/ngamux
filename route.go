@@ -195,7 +195,13 @@ func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
 	params := routeParamsPool.Get().(*routeParams)
 	params.reset()
 	defer routeParamsPool.Put(params)
-	handler, pattern, rootFound := t.matchMethod(r.Method, r.URL.Path, params)
+
+	path := r.URL.Path
+	if t.config != nil && t.config.RemoveTrailingSlash && path != "/" && strings.HasSuffix(path, "/") {
+		path = path[:len(path)-1]
+	}
+
+	handler, pattern, rootFound := t.matchMethod(r.Method, path, params)
 	if handler != nil {
 		params.set(r)
 		return handler, pattern
@@ -206,14 +212,14 @@ func (t Ngamux) Handler(r *http.Request) (http.Handler, string) {
 
 	params.reset()
 	if r.Method != "ALL" {
-		handler, pattern, _ = t.matchMethod("ALL", r.URL.Path, params)
+		handler, pattern, _ = t.matchMethod("ALL", path, params)
 		if handler != nil {
 			params.set(r)
 			return handler, pattern
 		}
 	}
 
-	handler, pattern = t.matchOtherMethod(r.Method, r.URL.Path, params)
+	handler, pattern = t.matchOtherMethod(r.Method, path, params)
 	if handler != nil {
 		params.set(r)
 	}
