@@ -47,7 +47,11 @@ func NewHttpServeMux(cfg ...*Config) *HttpServeMux {
 // Middlewares registered on a group are applied to routes added to that
 // group (and to sub-groups when you register them via Group()).
 func (h *HttpServeMux) Use(middlewares ...MiddlewareFunc) {
-	h.middlewares = append(h.middlewares, middlewares...)
+	for _, m := range middlewares {
+		if m != nil {
+			h.middlewares = append(h.middlewares, m)
+		}
+	}
 }
 
 // ServeHTTP implements http.Handler. It delegates to the underlying
@@ -69,6 +73,16 @@ func (h HttpServeMux) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 // from parent groups so that nested groups inherit path prefixes and
 // middlewares.
 func (h *HttpServeMux) HandleFunc(method, path string, handlerFunc http.HandlerFunc, middlewares ...MiddlewareFunc) {
+	if handlerFunc == nil {
+		panic("ngamux: HandleFunc called with nil handler")
+	}
+	filtered := make([]MiddlewareFunc, 0, len(middlewares))
+	for _, m := range middlewares {
+		if m != nil {
+			filtered = append(filtered, m)
+		}
+	}
+	middlewares = filtered
 	slices.Reverse(middlewares)
 	if h.parent == nil {
 		route := fmt.Sprintf("%s %s", method, path)

@@ -73,6 +73,9 @@ var methodNotAllowedHandler = http.HandlerFunc(func(w http.ResponseWriter, r *ht
 })
 
 func (t *Ngamux) Handle(key string, handler http.Handler) {
+	if handler == nil {
+		panic("ngamux: Handle called with nil handler")
+	}
 	if strings.HasPrefix(key, "/") {
 		key = "ALL " + key
 	}
@@ -90,7 +93,18 @@ func splitMethodPath(path string) (string, string) {
 }
 
 func (t *Ngamux) handle(key string, handler http.Handler) {
+	if handler == nil {
+		panic("ngamux: handle called with nil handler")
+	}
 	method, key := splitMethodPath(key)
+	if key == "" {
+		panic("ngamux: handle called with empty path")
+	}
+	for _, seg := range strings.Split(key, "/") {
+		if seg == ".." {
+			panic("ngamux: path contains \"..\" segment")
+		}
+	}
 	current, ok := t.root.Get(method)
 	if !ok {
 		current = &Node{children: make(map[string]*Node)}

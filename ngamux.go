@@ -73,7 +73,11 @@ func New(opts ...func(*Config)) *Ngamux {
 // the execution order wraps handlers such that the most recently added
 // middleware runs first when a request is served.
 func (mux *Ngamux) Use(middlewares ...MiddlewareFunc) {
-	mux.middlewares = append(mux.middlewares, middlewares...)
+	for _, m := range middlewares {
+		if m != nil {
+			mux.middlewares = append(mux.middlewares, m)
+		}
+	}
 }
 
 // Config returns a copy of the active configuration for this router.
@@ -89,6 +93,16 @@ func (mux Ngamux) Config() Config {
 // via Group), the final path and middleware chain are composed by walking
 // the parent chain and joining path prefixes.
 func (mux *Ngamux) HandleFunc(method, path string, handler http.HandlerFunc, middlewares ...MiddlewareFunc) {
+	if handler == nil {
+		panic("ngamux: HandleFunc called with nil handler")
+	}
+	filtered := make([]MiddlewareFunc, 0, len(middlewares))
+	for _, m := range middlewares {
+		if m != nil {
+			filtered = append(filtered, m)
+		}
+	}
+	middlewares = filtered
 	middlewares = append(mux.middlewares, middlewares...)
 	if mux.parent == nil {
 		mux.Handle(method+" "+path, WithMiddlewares(middlewares...)(handler))
